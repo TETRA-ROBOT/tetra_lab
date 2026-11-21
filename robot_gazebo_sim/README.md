@@ -603,57 +603,50 @@ watch -n 0.5 "gz model -m robot --joint | grep -A 5 'base_l_wheel_joint'"
 
 ## 🤖 다중 로봇(Multi-Robot) 시뮬레이션 및 관제 연동 가이드
 
-`robot_gazebo_sim`은 단일 월드 내에서 2대 이상의 TETRA 로봇을 서로 다른 네임스페이스와 모델로 동시에 실행하고, 각각의 **싱글 관제 서버(`tetra-single-api`)** 및 **통합 멀티 관제 서버(`TetraFleetManagement`)**와 100% 연동할 수 있도록 지원합니다.
+`robot_gazebo_sim`은 한 월드에 TETRA 로봇 2대를 넣고, 로봇마다 **싱글 관제 서버(`tetra-single-api`)** 를 하나씩 붙여 **멀티 관제(`TetraFleetManagement`)** 와 함께 시험할 수 있게 합니다.
+보통은 통합 저장소의 `scripts/start_all_simulation.sh` 한 번으로 아래를 모두 띄웁니다 (Docker 안에서는 `PART=robots`).
 
-### 1. 다중 로봇 Gazebo 시뮬레이션 실행 (2대 동시 스폰)
+### 로봇을 나누는 방법: ROS 도메인
+
+싱글 관제와 싱글 관제가 띄우는 SLAM·Nav2 런치는 실로봇처럼 **이름 공간 없이**(루트 이름 `/scan`, `/odom`, `/tf`, `/cmd_vel` …) 동작합니다.
+그래서 로봇마다 이름 공간을 붙이는 대신 **ROS 도메인(`ROS_DOMAIN_ID`)을 나눕니다**. 그 로봇의 Gazebo 브리지·robot_state_publisher·전원 흉내·`/footprint` 노드와 싱글 관제, 싱글 관제가 띄우는 SLAM·Nav2 가 모두 같은 도메인에 있으므로 다른 로봇과 이름이 겹치지 않습니다.
+
+| 로봇 | ROS 도메인 | 싱글 관제 | ROSBridge | Gazebo 토픽 |
+|------|-----------|-----------|-----------|-------------|
+| `robot1` | `11` (`robot1_domain`) | `3001` | `9090` | `/model/robot1/…` |
+| `robot2` | `12` (`robot2_domain`) | `3002` | `9091` | `/model/robot2/…` |
+
+- Gazebo 안의 토픽은 도메인과 상관없이 하나라서 `/model/<로봇 이름>/scan` 처럼 나누고(`tetra_gazebo.xacro` 의 `topic_prefix`), 브리지가 그 로봇 도메인의 `/scan` 등으로 바꿔 냅니다.
+- `odom → base_footprint` TF 는 Gazebo DiffDrive 가 내고 브리지가 `/tf` 로 옮깁니다. Nav2 최종 출력 `/cmd_vel_nav2` 와 수동 조종 `/cmd_vel` 이 모두 바퀴로 갑니다.
+- EDU 모델은 `tetra_description` 에서 바퀴 관절이 고정이라 Gazebo 에서 움직이지 못합니다. 그래서 두 번째 로봇 기본 모델이 `m` 입니다.
+- 한 로봇의 ROS 토픽을 보려면 그 도메인으로 봅니다: `ROS_DOMAIN_ID=11 ros2 topic list`
+
+### 1. Gazebo 에 2대 넣기
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 source ~/tetra_integration/ros/install/setup.bash
 
-# Robot 1 (M 모델, 포트 9090, 위치 (0,0)) + Robot 2 (EDU 모델, 포트 9091, 위치 (2,1)) 실행
 ros2 launch robot_gazebo_sim multi_robot_sim.launch.py \
-  robot1_name:=robot1 robot1_model:=m robot1_x:=0.0 robot1_y:=0.0 robot1_port:=9090 \
-  robot2_name:=robot2 robot2_model:=edu robot2_x:=2.0 robot2_y:=1.0 robot2_port:=9091
+  robot1_name:=robot1 robot1_model:=m robot1_x:=0.0 robot1_y:=0.0 robot1_port:=9090 robot1_domain:=11 \
+  robot2_name:=robot2 robot2_model:=m robot2_x:=2.0 robot2_y:=1.0 robot2_port:=9091 robot2_domain:=12
 ```
 
-- **`robot1`**: 네임스페이스 `/robot1`, ROSBridge WebSocket 포트 **`9090`**
-- **`robot2`**: 네임스페이스 `/robot2`, ROSBridge WebSocket 포트 **`9091`**
+### 2. 로봇마다 싱글 관제 서버 띄우기
 
----
+같은 `ROS_DOMAIN_ID` 로 띄워야 자기 로봇을 봅니다. 한 PC 에 여럿 띄우므로 `TETRA_SHARED_HOST=1` 로 SLAM·주행 런치를 끌 때 같은 도메인 것만 끄게 하고, 데이터 폴더(DB·지도)도 로봇마다 따로 둡니다.
 
-### 2. 각 로봇별 싱글 관제 서버(`tetra-single-api`) 기동
-
-각 로봇에 1:1로 매핑되는 싱글 관제 백엔드 서버를 서로 다른 포트로 기동합니다.
-
-#### 📌 Robot 1 싱글 관제 서버 (포트 3001)
 ```bash
 cd ~/tetra_integration/TetraSingleManagement/tetra-single-api
-PORT=3001 ROS_PORT=9090 ROBOT_NAME=robot1 npm run dev
+ROS_DOMAIN_ID=11 TETRA_SHARED_HOST=1 USE_SIM_TIME=true ROBOT_MODEL=m PORT=3001 \
+  PERSISTENT_DIR=~/tetra_integration/persistent/sim/robot1 TETRA_MAPS_DIR=~/tetra_integration/persistent/sim/robot1/maps \
+  DB_STORAGE=~/tetra_integration/persistent/sim/robot1/tetra.sqlite npx tsx src/bin/www.ts
+# robot2 는 ROS_DOMAIN_ID=12, PORT=3002, persistent/sim/robot2
 ```
 
-#### 📌 Robot 2 싱글 관제 서버 (포트 3002)
-```bash
-cd ~/tetra_integration/TetraSingleManagement/tetra-single-api
-PORT=3002 ROS_PORT=9091 ROBOT_NAME=robot2 npm run dev
-```
+### 3. 멀티 관제에 등록
 
----
-
-### 3. 통합 멀티 관제 서버(`TetraFleetManagement`) 기동 및 연결
-
-#### 📌 멀티 관제 백엔드 서버 기동 (포트 8000)
-```bash
-cd /home/tetra/multi/TetraFleetManagement/tetra-fleet-api
-PORT=8000 npm run dev
-```
-
-#### 📌 로봇 등록 및 실시간 연결 확인
-1. 브라우저에서 Swagger UI 접속: `http://localhost:8000/api-docs`
-2. **`POST /api/fleet/robots`** 엔드포인트로 2대의 로봇을 등록:
-   - **Robot 1**: `{"partner_id": 1, "name": "TETRA-M-01", "serial_no": "TETRA-M-001", "model_type": "TETRA-M", "ip_address": "127.0.0.1", "port": 3001}`
-   - **Robot 2**: `{"partner_id": 1, "name": "TETRA-EDU-01", "serial_no": "TETRA-EDU-001", "model_type": "TETRA-EDU", "ip_address": "127.0.0.1", "port": 3002}`
-3. 멀티 관제 서버의 Robot Pool에서 각 싱글 관제 서버의 Socket.IO(`robot:tf`, `robot:battery`, `robot:speed` 등)에 자동 연결되어 실시간 텔레메트리 및 중앙 관제가 활성화됩니다.
+`start_all_simulation.sh` 가 관제를 띄우고 두 로봇(`127.0.0.1:3001`, `127.0.0.1:3002`)을 등록합니다. 직접 할 때는 관제 화면이나 `POST /api/fleet/robots` 로 등록합니다.
 
 ## 버전 정보
 

@@ -7,6 +7,7 @@ from launch.conditions import IfCondition, LaunchConfigurationNotEquals
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, Command
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 from ament_index_python.packages import get_package_share_directory
 
@@ -206,6 +207,21 @@ def generate_launch_description():
         }]
     )
 
+    # Nav2 최종 출력(/cmd_vel_nav2: navigation_sim.yaml 의 collision_monitor 출력과 docking_server 출력)도 바퀴로 보낸다.
+    # 실로봇 바퀴 드라이버처럼 수동 조종(/cmd_vel)과 함께 받는다. 한 브리지 안에서는 같은 Gazebo 토픽을
+    # ROS 이름 둘로 나눌 수 없어 브리지를 하나 더 둔다
+    nav_cmd_bridge = Node(
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        name='ros_gz_bridge_nav_cmd',
+        arguments=['/model/robot/cmd_vel@geometry_msgs/msg/Twist]ignition.msgs.Twist'],
+        remappings=[('/model/robot/cmd_vel', '/cmd_vel_nav2')],
+        output='screen',
+        parameters=[{
+            'use_sim_time': LaunchConfiguration('use_sim_time')
+        }]
+    )
+
     # Fake IMU publisher (사용 시 활성화)
     fake_imu_publisher = Node(
         package='robot_gazebo_sim',
@@ -226,7 +242,11 @@ def generate_launch_description():
         output='screen',
         parameters=[{
             'use_sim_time': LaunchConfiguration('use_sim_time'),
-            'odom_topic': 'odom'
+            'odom_topic': 'odom',
+            # /odom 은 놓인 자리에서 0 으로 시작한다. 충전기 판정용 world 자세
+            'spawn_x': ParameterValue(LaunchConfiguration('x_pose'), value_type=float),
+            'spawn_y': ParameterValue(LaunchConfiguration('y_pose'), value_type=float),
+            'spawn_yaw': ParameterValue(LaunchConfiguration('yaw'), value_type=float),
         }]
     )
 
@@ -259,6 +279,7 @@ def generate_launch_description():
         # joint_state_publisher removed - Gazebo plugin handles this
         spawn_robot,
         ros_gz_bridge,
+        nav_cmd_bridge,
         #fake_imu_publisher,
         sim_power_docking_manager,
     ])

@@ -51,9 +51,14 @@ class SimPowerDockingManager(Node):
         self.declare_parameter('dock_angle_thresh_deg', 50.0)       # 도킹 대향 각도 허용 오차 (도)
 
         # 기본 충전스테이션 위치 목록 (tetra_office.sdf 기본 위치)
-        self.declare_parameter('stations_x', [4.8, 3.0])
-        self.declare_parameter('stations_y', [0.0, 0.0])
-        self.declare_parameter('stations_yaw', [3.14159, 3.14159])
+        # tetra_office.sdf 에 실제로 놓인 충전기는 하나뿐이다 (예전 목록의 (3.0, 0) 은 월드에 없어 그 자리를 지나면 충전 중으로 보였다)
+        self.declare_parameter('stations_x', [4.8])
+        self.declare_parameter('stations_y', [0.0])
+        self.declare_parameter('stations_yaw', [3.14159])
+        # 로봇을 놓은 world 자세. /odom 은 이 자리에서 0 으로 시작하므로 충전기(world 좌표)와 비교하기 전에 더한다
+        self.declare_parameter('spawn_x', 0.0)
+        self.declare_parameter('spawn_y', 0.0)
+        self.declare_parameter('spawn_yaw', 0.0)
 
         # ── 파라미터 로드 ──
         self.odom_topic = self.get_parameter('odom_topic').value
@@ -68,6 +73,9 @@ class SimPowerDockingManager(Node):
         st_y = self.get_parameter('stations_y').value
         st_yaw = self.get_parameter('stations_yaw').value
         self.stations = list(zip(st_x, st_y, st_yaw))
+        self.spawn_x = float(self.get_parameter('spawn_x').value)
+        self.spawn_y = float(self.get_parameter('spawn_y').value)
+        self.spawn_yaw = float(self.get_parameter('spawn_yaw').value)
 
         # 파라미터 동적 변경 콜백 등록
         self.add_on_set_parameters_callback(self._on_parameters_change)
@@ -133,8 +141,8 @@ class SimPowerDockingManager(Node):
         return SetParametersResult(successful=True)
 
     def _odom_callback(self, msg: Odometry):
-        self.robot_x = msg.pose.pose.position.x
-        self.robot_y = msg.pose.pose.position.y
+        odom_x = msg.pose.pose.position.x
+        odom_y = msg.pose.pose.position.y
 
         # Quaternion to Roll, Pitch, Yaw
         q = msg.pose.pose.orientation
@@ -156,7 +164,11 @@ class SimPowerDockingManager(Node):
         cosy_cosp = 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
         yaw = math.atan2(siny_cosp, cosy_cosp)
 
-        self.robot_yaw = yaw
+        # 충전기 판정은 world 좌표로 한다 (spawn 자세를 더함). 화면에 내는 yaw 각도는 예전처럼 odom 기준
+        c, s = math.cos(self.spawn_yaw), math.sin(self.spawn_yaw)
+        self.robot_x = self.spawn_x + c * odom_x - s * odom_y
+        self.robot_y = self.spawn_y + s * odom_x + c * odom_y
+        self.robot_yaw = math.atan2(math.sin(yaw + self.spawn_yaw), math.cos(yaw + self.spawn_yaw))
         self.robot_roll_deg = math.degrees(roll)
         self.robot_pitch_deg = math.degrees(pitch)
         self.robot_yaw_deg = math.degrees(yaw)

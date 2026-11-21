@@ -1,6 +1,15 @@
 amcl:
   ros__parameters:
     use_sim_time: True
+    # 실로봇(amcl_localization_m.yaml)과 같게 시작 자세를 준다. 없으면 AMCL 이 map→odom 을 내지 않아
+    # global costmap 이 활성화되지 못하고 Nav2 전체가 뜨지 않았다. (0,0,0) 은 로봇이 놓인 자리에서 만든 지도의 원점
+    set_initial_pose: true
+    always_reset_initial_pose: false
+    initial_pose:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+      yaw: 0.0
     alpha1: 0.2
     alpha2: 0.2
     alpha3: 0.2
