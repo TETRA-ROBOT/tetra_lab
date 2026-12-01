@@ -261,6 +261,7 @@ def generate_launch_description():
         # joint_state_publisher removed - Gazebo plugin handles this
         spawn_robot,
         ros_gz_bridge,
-        #fake_imu_publisher,
+        # use_fake_imu:=true 일 때만 뜬다 (README 문제 해결). 예전에는 주석 처리돼 인자를 줘도 뜨지 않았다
+        fake_imu_publisher,
         sim_power_docking_manager,
     ])
