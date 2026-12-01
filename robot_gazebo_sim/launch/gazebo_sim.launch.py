@@ -7,6 +7,7 @@ from launch.conditions import IfCondition, LaunchConfigurationNotEquals
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, Command
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 from ament_index_python.packages import get_package_share_directory
 
@@ -122,7 +123,8 @@ def generate_launch_description():
         output='screen',
         parameters=[{
             'use_sim_time': LaunchConfiguration('use_sim_time'),
-            'robot_description': Command([
+            # 문자열로 감싼다. 그대로 넘기면 launch_ros 가 URDF 를 YAML 로 읽으려 해 주석의 ': ' 에서 막힌다 (EDU)
+            'robot_description': ParameterValue(Command([
                 'xacro ',
                 PathJoinSubstitution([
                     FindPackageShare('robot_gazebo_sim'),
@@ -133,7 +135,7 @@ def generate_launch_description():
                 LaunchConfiguration('robot_model'),
                 ' robot_name:=',
                 LaunchConfiguration('robot_name'),
-            ])
+            ]), value_type=str)
         }]
     )
 
