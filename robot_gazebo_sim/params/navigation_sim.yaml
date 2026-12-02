@@ -235,7 +235,9 @@ collision_monitor:
     base_frame_id: "base_link"
     odom_frame_id: "odom"
     cmd_vel_in_topic: "cmd_vel_smoothed"
-    cmd_vel_out_topic: "cmd_vel_nav"
+    # 실로봇(navigation_m.yaml)과 같게 최종 출력은 cmd_vel_nav2. 예전 값 cmd_vel_nav 는 velocity_smoother 의 입력이라
+    # 출력이 다시 입력으로 돌아가 바퀴에 닿지 않았다. 시뮬레이션은 브리지가 cmd_vel_nav2 를 Gazebo 바퀴로 보낸다
+    cmd_vel_out_topic: "cmd_vel_nav2"
     state_topic: "collision_monitor_state"
     transform_tolerance: 0.2
     source_timeout: 1.0

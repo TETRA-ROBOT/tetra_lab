@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+"""
+한 Gazebo 에 TETRA 두 대를 넣는다. 로봇마다 ROS 노드를 다른 ROS 도메인(robotN_domain)에서 띄우므로
+그 로봇의 싱글관제도 같은 ROS_DOMAIN_ID 로 띄워야 한다 (scripts/start_all_simulation.sh 가 맞춰 띄운다).
+자세한 이유는 spawn_robot.launch.py 맨 위 설명.
+"""
 
 import os
 from ament_index_python.packages import get_package_share_directory
@@ -23,6 +28,8 @@ def generate_launch_description():
         install_base,
         pkg_parent,
         robot_gazebo_sim_path,
+        # world 의 model://charging_station 을 찾는 곳 (gazebo_sim.launch.py 와 같게)
+        os.path.join(robot_gazebo_sim_path, 'models'),
     ]
     if tetra_description_path:
         resource_paths.append(tetra_description_path)
@@ -54,14 +61,19 @@ def generate_launch_description():
     robot1_y_arg = DeclareLaunchArgument('robot1_y', default_value='0.0')
     robot1_yaw_arg = DeclareLaunchArgument('robot1_yaw', default_value='0.0')
     robot1_port_arg = DeclareLaunchArgument('robot1_port', default_value='9090')
+    robot1_domain_arg = DeclareLaunchArgument('robot1_domain', default_value='11',
+                                              description='robot1 의 ROS_DOMAIN_ID (robot1 싱글관제도 같은 값)')
 
     # Robot 2 Config
     robot2_name_arg = DeclareLaunchArgument('robot2_name', default_value='robot2')
-    robot2_model_arg = DeclareLaunchArgument('robot2_model', default_value='edu')
+    # EDU 는 tetra_description 에서 바퀴 관절이 고정(fixed)이라 Gazebo 에서 움직이지 못한다. 기본은 m
+    robot2_model_arg = DeclareLaunchArgument('robot2_model', default_value='m')
     robot2_x_arg = DeclareLaunchArgument('robot2_x', default_value='2.0')
     robot2_y_arg = DeclareLaunchArgument('robot2_y', default_value='1.0')
     robot2_yaw_arg = DeclareLaunchArgument('robot2_yaw', default_value='0.0')
     robot2_port_arg = DeclareLaunchArgument('robot2_port', default_value='9091')
+    robot2_domain_arg = DeclareLaunchArgument('robot2_domain', default_value='12',
+                                              description='robot2 의 ROS_DOMAIN_ID (robot2 싱글관제도 같은 값)')
 
     # Launch Gazebo Simulator
     gazebo_launch = IncludeLaunchDescription(
@@ -94,7 +106,8 @@ def generate_launch_description():
             'x_pose': LaunchConfiguration('robot1_x'),
             'y_pose': LaunchConfiguration('robot1_y'),
             'yaw': LaunchConfiguration('robot1_yaw'),
-            'bridge_port': LaunchConfiguration('robot1_port')
+            'bridge_port': LaunchConfiguration('robot1_port'),
+            'ros_domain_id': LaunchConfiguration('robot1_domain'),
         }.items()
     )
 
@@ -114,7 +127,8 @@ def generate_launch_description():
             'x_pose': LaunchConfiguration('robot2_x'),
             'y_pose': LaunchConfiguration('robot2_y'),
             'yaw': LaunchConfiguration('robot2_yaw'),
-            'bridge_port': LaunchConfiguration('robot2_port')
+            'bridge_port': LaunchConfiguration('robot2_port'),
+            'ros_domain_id': LaunchConfiguration('robot2_domain'),
         }.items()
     )
 
@@ -129,6 +143,7 @@ def generate_launch_description():
         robot1_y_arg,
         robot1_yaw_arg,
         robot1_port_arg,
+        robot1_domain_arg,
 
         robot2_name_arg,
         robot2_model_arg,
@@ -136,6 +151,7 @@ def generate_launch_description():
         robot2_y_arg,
         robot2_yaw_arg,
         robot2_port_arg,
+        robot2_domain_arg,
 
         gazebo_launch,
         spawn_robot1,
