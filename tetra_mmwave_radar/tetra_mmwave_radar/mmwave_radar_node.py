@@ -124,8 +124,12 @@ class MmWaveRadarNode(Node):
         if self._pending_config:
             self._pending_config = False
             ok, message = self._apply_config()
-            log = self.get_logger().info if ok else self.get_logger().error
-            log(f'apply_config_on_start: {message}')
+            # rclpy raises 'Logger severity cannot be changed between calls' when one call site
+            # logs at different levels, so each level gets its own call
+            if ok:
+                self.get_logger().info(f'apply_config_on_start: {message}')
+            else:
+                self.get_logger().error(f'apply_config_on_start: {message}')
         elif self._pending_start:
             # A sensor left in sensorStop state is silent until started, but a
             # running one answers sensorStart with "Error", so only send it
