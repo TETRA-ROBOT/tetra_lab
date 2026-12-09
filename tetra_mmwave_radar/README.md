@@ -19,6 +19,22 @@ ros2 topic echo /mmwave_radar/presence_changed
 포트 이름은 USB 꽂는 순서에 따라 바뀝니다. 이 PC는 CP2102 두 개의 시리얼 번호가 같아(`0001`)
 `/dev/serial/by-id` 가 겹치므로 고정하려면 `/dev/serial/by-path/...` 를 쓰세요.
 
+### 앞/뒤 범퍼 레이더 두 개 (Husky, 2026-12)
+
+```bash
+ros2 launch tetra_mmwave_radar mmwave_radar_dual.launch.py
+ros2 topic echo /mmwave_radar_front/presence_changed
+ros2 topic echo /mmwave_radar_rear/presence_changed
+```
+
+| 노드 | 장착 위치 | USB 포트 (by-path) |
+|---|---|---|
+| `mmwave_radar_front` | 앞 범퍼 위 5cm | `10.2.4` (10.2 의 USB 허브) |
+| `mmwave_radar_rear` | 뒤 범퍼 중앙 위 5cm | `10.3` |
+
+두 노드 모두 `config/mmwave_radar.yaml` 의 공통 값(`/**`)을 쓰고 포트·`frame_id` 만 launch 에서 바꿉니다.
+`/diagnostics` 에는 노드 이름으로 따로 나옵니다.
+
 ## 인터페이스 (네임스페이스 `/mmwave_radar`)
 
 | 이름 | 타입 | 설명 |

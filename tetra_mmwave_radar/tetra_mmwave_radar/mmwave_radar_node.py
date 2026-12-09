@@ -181,7 +181,8 @@ class MmWaveRadarNode(Node):
             age_s = time.monotonic() - self._last_frame_time
             frame_count = self._frame_count
             presence = self._last_presence
-        status = DiagnosticStatus(name='mmwave_radar', hardware_id=self._frame_id)
+        # Node name keeps front / rear radars apart in /diagnostics.
+        status = DiagnosticStatus(name=self.get_name(), hardware_id=self._frame_id)
         if self._serial is None:
             status.level, status.message = DiagnosticStatus.ERROR, 'port not open'
         elif frame_count == 0 or age_s > self._stale_timeout_s:
