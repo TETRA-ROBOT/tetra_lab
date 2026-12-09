@@ -1,7 +1,8 @@
 """Front and rear bumper mmWave radars (Husky test rig, 2026-12).
 
-Front: on the front bumper, 5 cm up, USB hub port 10.2.4.
-Rear:  on the rear bumper centre, 5 cm up, USB port 10.3.
+Front: on the front bumper, 5 cm up, USB port 10.3.
+Rear:  on the rear bumper centre, 5 cm up, USB hub port 10.2.4.
+Mapping checked 2026-12-09 by walking rear -> front -> rear past the robot (the first guess was swapped).
 Topics: /mmwave_radar_front/presence, /mmwave_radar_rear/presence (+ presence_changed).
 """
 import os
@@ -14,8 +15,8 @@ from launch_ros.actions import Node
 
 USB_PATH = '/dev/serial/by-path/pci-0000:00:14.0-usb-0:{}:1.0-port0'
 RADARS = {
-    'front': USB_PATH.format('10.2.4'),
-    'rear': USB_PATH.format('10.3'),
+    'front': USB_PATH.format('10.3'),
+    'rear': USB_PATH.format('10.2.4'),
 }
 
 

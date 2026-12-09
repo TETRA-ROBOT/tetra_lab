@@ -4,7 +4,7 @@
   ros__parameters:
     # ttyUSB numbers change on replug, and two CP2102 adapters here share serial
     # "0001" so /dev/serial/by-id is ambiguous. This is the USB socket path of the
-    # rear radar adapter (port 10.3); the front one is on 10.2.4 (USB hub on 10.2),
+    # front radar adapter (port 10.3); the rear one is on 10.2.4 (USB hub on 10.2),
     # the UM982 GPS on 10.4.
     port: /dev/serial/by-path/pci-0000:00:14.0-usb-0:10.3:1.0-port0
     baudrate: 115200

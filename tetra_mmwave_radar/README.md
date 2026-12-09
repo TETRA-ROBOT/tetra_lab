@@ -12,7 +12,7 @@ USB-UART 어댑터(3.3V 레벨)에 연결합니다. 센서 TX → 어댑터 RX, 
 ## 실행
 
 ```bash
-ros2 launch tetra_mmwave_radar mmwave_radar.launch.py   # 기본 포트: USB 포트 10.3 (by-path)
+ros2 launch tetra_mmwave_radar mmwave_radar.launch.py   # 기본 포트: USB 포트 10.3 (by-path, 앞 레이더)
 ros2 topic echo /mmwave_radar/presence_changed
 ```
 
@@ -29,8 +29,11 @@ ros2 topic echo /mmwave_radar_rear/presence_changed
 
 | 노드 | 장착 위치 | USB 포트 (by-path) |
 |---|---|---|
-| `mmwave_radar_front` | 앞 범퍼 위 5cm | `10.2.4` (10.2 의 USB 허브) |
-| `mmwave_radar_rear` | 뒤 범퍼 중앙 위 5cm | `10.3` |
+| `mmwave_radar_front` | 앞 범퍼 위 5cm | `10.3` |
+| `mmwave_radar_rear` | 뒤 범퍼 중앙 위 5cm | `10.2.4` (10.2 의 USB 허브) |
+
+앞뒤 배정은 2026-12-09 사람이 뒤 → 앞 → 뒤 순서로 지나가며 확인했습니다 (처음 배정은 반대였음).
+레이더는 사람(움직임·호흡)만 감지하고 상자·벽 같은 정지 물체는 바로 앞에 있어도 0 입니다.
 
 두 노드 모두 `config/mmwave_radar.yaml` 의 공통 값(`/**`)을 쓰고 포트·`frame_id` 만 launch 에서 바꿉니다.
 `/diagnostics` 에는 노드 이름으로 따로 나옵니다.
